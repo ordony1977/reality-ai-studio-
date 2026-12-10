@@ -14,6 +14,13 @@ const models=[
   {id:'@cf/black-forest-labs/flux-2-dev',name:'FLUX.2 Dev (Cloudflare)',provider:'cloudflare',providerLabel:'Cloudflare — مجاني 10,000 neurons/يوم',status:'ready'},
   {id:'@cf/leonardo/phoenix-1.0',name:'Leonardo Phoenix 1.0 (Cloudflare)',provider:'cloudflare',providerLabel:'Cloudflare — مجاني 10,000 neurons/يوم',status:'ready'},
   {id:'@cf/leonardo/lucid-origin',name:'Leonardo Lucid Origin (Cloudflare)',provider:'cloudflare',providerLabel:'Cloudflare — مجاني 10,000 neurons/يوم',status:'ready'},
+  {id:'ovh-sdxl',name:'Stable Diffusion XL (OVHcloud)',provider:'generic',providerLabel:'OVHcloud — مجاني بدون مفتاح',status:'ready',endpoint:'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/images/generations',apiModel:'stable-diffusion-xl-base-v10',keyId:'',size:'1024x1024'},
+  {id:'together-flux-free',name:'FLUX.1 Schnell Free (Together)',provider:'generic',providerLabel:'Together — مجاني',status:'ready',endpoint:'https://api.together.xyz/v1/images/generations',apiModel:'black-forest-labs/FLUX.1-schnell-Free',keyId:'together-key',size:'1024x1024'},
+  {id:'zhipu-cogview',name:'CogView-3-Flash (Zhipu)',provider:'generic',providerLabel:'Zhipu — مجاني',status:'ready',endpoint:'https://open.bigmodel.cn/api/paas/v4/images/generations',apiModel:'cogview-3-flash',keyId:'zhipu-key',size:'1024x1024'},
+  {id:'agnes-image',name:'Agnes Image 2.1 Flash',provider:'generic',providerLabel:'Agnes — مجاني',status:'ready',endpoint:'https://apihub.agnes-ai.com/v1/images/generations',apiModel:'agnes-image-2.1-flash',keyId:'agnes-key'},
+  {id:'modelscope-zimage-turbo',name:'Z-Image Turbo (ModelScope)',provider:'modelscope',providerLabel:'ModelScope — رصيد يومي مجاني',status:'ready',endpoint:'https://api-inference.modelscope.cn/v1/images/generations',apiModel:'Tongyi-MAI/Z-Image-Turbo',keyId:'modelscope-key'},
+  {id:'modelscope-zimage',name:'Z-Image (ModelScope)',provider:'modelscope',providerLabel:'ModelScope — رصيد يومي مجاني',status:'ready',endpoint:'https://api-inference.modelscope.cn/v1/images/generations',apiModel:'Tongyi-MAI/Z-Image',keyId:'modelscope-key'},
+  {id:'stability-core',name:'Stable Image Core (Stability)',provider:'stability',providerLabel:'Stability — 25 رصيد مرة وحدة',status:'ready',keyId:'stability-key'},
   {id:'Qwen/Qwen-Image',name:'Qwen Image',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'ready'},
   {id:'Qwen/Qwen-Image-2512',name:'Qwen Image 2512',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'ready'},
   {id:'Qwen/Qwen-Image-Edit',name:'Qwen Image Edit',provider:'hf',providerLabel:'Hugging Face — تعديل، بيحتاج صورة',status:'ready',edit:true},
@@ -123,6 +130,61 @@ async function generatePuter(modelId,prompt){
   const img=await puter.ai.txt2img(prompt,{model:modelId});
   return img.src||img.currentSrc||'';
 }
+async function generateGeneric(model,prompt){
+  const key=model.keyId?getKey(model.keyId):'';
+  if(model.keyId&&!key){setStatus('أدخل مفتاح '+model.name+' في إعدادات المفاتيح أولاً');return}
+  const headers={'Content-Type':'application/json'};
+  if(key)headers['Authorization']='Bearer '+key;
+  const body={model:model.apiModel,prompt};
+  if(model.size)body.size=model.size;
+  const r=await fetch(model.endpoint,{method:'POST',headers,body:JSON.stringify(body)});
+  const data=await r.json().catch(()=>null);
+  if(!r.ok)throw new Error((data&&data.error&&data.error.message)||('HTTP '+r.status));
+  const item=data&&data.data&&data.data[0];
+  if(!item)throw new Error('ما رجّع صورة');
+  if(item.b64_json)return 'data:image/png;base64,'+item.b64_json;
+  if(item.url)return item.url;
+  throw new Error('ما رجّع صورة');
+}
+async function generateModelScope(model,prompt){
+  const key=getKey('modelscope-key');
+  if(!key){setStatus('أدخل توكن ModelScope في إعدادات المفاتيح أولاً');return}
+  const r=await fetch(model.endpoint,{
+    method:'POST',
+    headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json','X-ModelScope-Async-Mode':'true'},
+    body:JSON.stringify({model:model.apiModel,prompt})
+  });
+  const data=await r.json().catch(()=>null);
+  if(!r.ok)throw new Error((data&&data.message)||('ModelScope HTTP '+r.status));
+  const taskId=data&&data.task_id;
+  if(!taskId)throw new Error('ModelScope ما رجّع task_id');
+  for(let i=0;i<20;i++){
+    await new Promise(res=>setTimeout(res,3000));
+    const pr=await fetch('https://api-inference.modelscope.cn/v1/tasks/'+taskId,{headers:{'Authorization':'Bearer '+key}});
+    const pd=await pr.json().catch(()=>null);
+    const out=pd&&(pd.output||pd.result||pd.data);
+    const imgs=out&&(out.images||out.image_urls||out.urls);
+    if(imgs&&imgs.length)return typeof imgs[0]==='string'?imgs[0]:imgs[0].url;
+    const status=pd&&(pd.task_status||pd.status);
+    if(status==='FAILED'||status==='failed')throw new Error('ModelScope فشل التوليد');
+  }
+  throw new Error('ModelScope ما خلص التوليد خلال دقيقة، جرّب مرة تانية');
+}
+async function generateStability(model,prompt){
+  const key=getKey('stability-key');
+  if(!key){setStatus('أدخل مفتاح Stability في إعدادات المفاتيح أولاً');return}
+  const fd=new FormData();
+  fd.append('prompt',prompt);
+  fd.append('output_format','jpeg');
+  const r=await fetch('https://api.stability.ai/v2beta/stable-image/generate/core',{
+    method:'POST',
+    headers:{'Authorization':'Bearer '+key,'Accept':'image/*'},
+    body:fd
+  });
+  if(!r.ok){const t=await r.text();throw new Error('Stability HTTP '+r.status+' — '+t.slice(0,200))}
+  const blob=await r.blob();
+  return URL.createObjectURL(blob);
+}
 async function generateOpenAI(prompt){
   const key=getKey('openai-key');
   if(!key){setStatus('أدخل مفتاح OpenAI في إعدادات المفاتيح أولاً');return}
@@ -149,6 +211,15 @@ $('generate').onclick=async()=>{
       const url=await generatePuter(model.id,fullPrompt);
       if(!url)throw new Error('Puter ما رجّع صورة');
       showResult(url,prompt,model.name);
+    }else if(model.provider==='generic'){
+      const url=await generateGeneric(model,fullPrompt);
+      if(url)showResult(url,prompt,model.name);
+    }else if(model.provider==='modelscope'){
+      const url=await generateModelScope(model,fullPrompt);
+      if(url)showResult(url,prompt,model.name);
+    }else if(model.provider==='stability'){
+      const url=await generateStability(model,fullPrompt);
+      if(url)showResult(url,prompt,model.name);
     }else if(model.provider==='cloudflare'){
       const url=await generateCloudflare(model.id,fullPrompt);
       if(url)showResult(url,prompt,model.name);

@@ -92,9 +92,16 @@ async function generateCloudflare(modelId,prompt){
   const r=await fetch('https://api.cloudflare.com/client/v4/accounts/'+account+'/ai/run/'+modelId,{
     method:'POST',
     headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
-    body:JSON.stringify({prompt,width:1024,height:1280})
+    body:JSON.stringify({prompt})
   });
   if(!r.ok){const t=await r.text();throw new Error('Cloudflare HTTP '+r.status+' — '+t.slice(0,200))}
+  const ct=r.headers.get('Content-Type')||'';
+  if(ct.includes('application/json')){
+    const data=await r.json();
+    const b64=data.result&&data.result.image;
+    if(!b64)throw new Error('Cloudflare ما رجّع صورة');
+    return 'data:image/jpeg;base64,'+b64;
+  }
   const blob=await r.blob();
   if(!blob.type.startsWith('image/')){const t=await blob.text();throw new Error('Cloudflare ما رجّع صورة — '+t.slice(0,200))}
   return URL.createObjectURL(blob);

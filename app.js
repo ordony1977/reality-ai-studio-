@@ -26,6 +26,30 @@ function render(list){
   }
 }
 render(models);
+const GALLERY_KEY='reality_gallery';
+let gallery=[];
+try{gallery=JSON.parse(localStorage.getItem(GALLERY_KEY)||'[]')}catch(e){gallery=[]}
+function saveGallery(){try{localStorage.setItem(GALLERY_KEY,JSON.stringify(gallery.slice(0,12)))}catch(e){}}
+function renderGallery(){
+  const g=$('gallery');if(!g)return;g.innerHTML='';
+  if(!gallery.length){g.innerHTML='<p class="hint">لسه ما ولّدت صور، المعرض فاضي.</p>';return}
+  for(const item of gallery){
+    const figure=document.createElement('figure');
+    figure.className='gallery-item';
+    const img=document.createElement('img');
+    img.src=item.url;img.alt=item.prompt;img.loading='lazy';
+    img.onclick=()=>{
+      $('result').src=item.url;$('result').hidden=false;
+      $('placeholder').hidden=true;$('download').href=item.url;$('download').hidden=false;
+      $('prompt').value=item.prompt;setStatus('عرض صورة من المعرض — '+(item.model||''));
+    };
+    const cap=document.createElement('figcaption');
+    cap.textContent=(item.prompt||'').slice(0,80);
+    figure.append(img,cap);g.append(figure);
+  }
+}
+renderGallery();
+$('clear-gallery').onclick=()=>{gallery=[];saveGallery();renderGallery();setStatus('تم مسح المعرض')};
 function setStatus(s){$('status').textContent=s}
 $('generate').onclick=()=>{
   const prompt=$('prompt').value.trim();
@@ -45,6 +69,8 @@ $('generate').onclick=()=>{
     $('download').href=url;
     $('download').hidden=false;
     setStatus('تم التوليد باستخدام '+(model==='turbo'?'FLUX Turbo':'FLUX.1 Schnell'));
+    gallery.unshift({url,prompt,model:model==='turbo'?'FLUX Turbo':'FLUX.1 Schnell',date:new Date().toISOString()});
+    gallery=gallery.slice(0,12);saveGallery();renderGallery();
     b.disabled=false;
   };
   img.onerror=()=>{

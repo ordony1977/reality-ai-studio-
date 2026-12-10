@@ -3,6 +3,12 @@ const models=[
   {id:'flux',name:'FLUX.1 Schnell',provider:'pollinations',providerLabel:'Pollinations مجاني',status:'ready'},
   {id:'turbo',name:'FLUX Turbo',provider:'pollinations',providerLabel:'Pollinations مجاني',status:'ready'},
   {id:'sana',name:'Sana',provider:'pollinations',providerLabel:'Pollinations مجاني',status:'ready'},
+  {id:'qwen/qwen-image',name:'Qwen Image (Puter)',provider:'puter',providerLabel:'Puter — حساب مجاني',status:'ready'},
+  {id:'google/gemini-2.5-flash-image',name:'Nano Banana (Puter)',provider:'puter',providerLabel:'Puter — حساب مجاني',status:'ready'},
+  {id:'openai/gpt-image-2.6-flare',name:'GPT Image 2.6 (Puter)',provider:'puter',providerLabel:'Puter — حساب مجاني',status:'ready'},
+  {id:'black-forest-labs/flux-2-pro',name:'FLUX.2 Pro (Puter)',provider:'puter',providerLabel:'Puter — حساب مجاني',status:'ready'},
+  {id:'x-ai/grok-imagine-image-2.0',name:'Grok Imagine 2.0 (Puter)',provider:'puter',providerLabel:'Puter — حساب مجاني',status:'ready'},
+  {id:'stabilityai/stable-diffusion-xl-base-1.0',name:'Stable Diffusion XL (Puter)',provider:'puter',providerLabel:'Puter — حساب مجاني',status:'ready'},
   {id:'Qwen/Qwen-Image',name:'Qwen Image',provider:'hf',providerLabel:'Hugging Face',status:'ready'},
   {id:'Tongyi-MAI/Z-Image-Turbo',name:'Z-Image Turbo',provider:'hf',providerLabel:'Hugging Face',status:'ready'},
   {id:'Tencent/HunyuanImage-3.0',name:'HunyuanImage 3.0',provider:'hf',providerLabel:'Hugging Face',status:'ready'},
@@ -78,6 +84,11 @@ async function generateHF(modelId,prompt){
   const blob=await r.blob();
   return URL.createObjectURL(blob);
 }
+async function generatePuter(modelId,prompt){
+  if(typeof puter==='undefined'||!puter.ai||!puter.ai.txt2img)throw new Error('مكتبة Puter مش محمّلة، تأكد من الاتصال بالإنترنت');
+  const img=await puter.ai.txt2img(prompt,{model:modelId});
+  return img.src||img.currentSrc||'';
+}
 async function generateOpenAI(prompt){
   const key=getKey('openai-key');
   if(!key){setStatus('أدخل مفتاح OpenAI في إعدادات المفاتيح أولاً');return}
@@ -99,7 +110,11 @@ $('generate').onclick=async()=>{
   const fullPrompt=prompt+(styles[$('style').value]||styles.natural);
   const b=$('generate');b.disabled=true;setStatus('جاري توليد الصورة...');
   try{
-    if(model.provider==='hf'){
+    if(model.provider==='puter'){
+      const url=await generatePuter(model.id,fullPrompt);
+      if(!url)throw new Error('Puter ما رجّع صورة');
+      showResult(url,prompt,model.name);
+    }else if(model.provider==='hf'){
       const url=await generateHF(model.id,fullPrompt);
       if(url)showResult(url,prompt,model.name);
     }else if(model.provider==='openai'){

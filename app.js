@@ -9,13 +9,21 @@ const models=[
   {id:'black-forest-labs/flux-2-pro',name:'FLUX.2 Pro (Puter)',provider:'puter',providerLabel:'Puter — حساب مجاني',status:'ready'},
   {id:'x-ai/grok-imagine-image-2.0',name:'Grok Imagine 2.0 (Puter)',provider:'puter',providerLabel:'Puter — حساب مجاني',status:'ready'},
   {id:'stabilityai/stable-diffusion-xl-base-1.0',name:'Stable Diffusion XL (Puter)',provider:'puter',providerLabel:'Puter — حساب مجاني',status:'ready'},
-  {id:'Qwen/Qwen-Image',name:'Qwen Image',provider:'hf',providerLabel:'Hugging Face',status:'ready'},
-  {id:'Tongyi-MAI/Z-Image-Turbo',name:'Z-Image Turbo',provider:'hf',providerLabel:'Hugging Face',status:'ready'},
-  {id:'Tencent/HunyuanImage-3.0',name:'HunyuanImage 3.0',provider:'hf',providerLabel:'Hugging Face',status:'ready'},
-  {id:'HiDream-ai/HiDream-I1-Full',name:'HiDream O1 Image',provider:'hf',providerLabel:'Hugging Face',status:'ready'},
-  {id:'black-forest-labs/FLUX.1-schnell',name:'FLUX.1 Schnell (HF)',provider:'hf',providerLabel:'Hugging Face',status:'ready'},
-  {id:'gpt-image-1',name:'GPT Image 1',provider:'openai',providerLabel:'OpenAI',status:'ready'},
-  ...['Z-Image','Z-Image Edit','Qwen Image 2512','Qwen Image Edit','HunyuanImage Distil','ERNIE Image','ERNIE Image Turbo','LongCat Image','LongCat Image Edit'].map(name=>({id:'pending-'+name,name,provider:'none',providerLabel:'بانتظار الربط',status:'pending'}))
+  {id:'Qwen/Qwen-Image',name:'Qwen Image',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'ready'},
+  {id:'Qwen/Qwen-Image-2512',name:'Qwen Image 2512',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'ready'},
+  {id:'Qwen/Qwen-Image-Edit',name:'Qwen Image Edit',provider:'hf',providerLabel:'Hugging Face — تعديل، بيحتاج صورة',status:'ready',edit:true},
+  {id:'Tongyi-MAI/Z-Image-Turbo',name:'Z-Image Turbo',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'ready'},
+  {id:'Tongyi-MAI/Z-Image',name:'Z-Image',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'ready'},
+  {id:'Tongyi-MAI/Z-Image-Edit',name:'Z-Image Edit',provider:'hf',providerLabel:'Hugging Face — تعديل، بيحتاج صورة',status:'ready',edit:true},
+  {id:'tencent/HunyuanImage-3.0',name:'HunyuanImage 3.0',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'ready'},
+  {id:'tencent/HunyuanImage-2.1',name:'HunyuanImage Distil',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'ready'},
+  {id:'HiDream-ai/HiDream-I1-Full',name:'HiDream O1 Image',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'ready'},
+  {id:'black-forest-labs/FLUX.1-schnell',name:'FLUX.1 Schnell (HF)',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'ready'},
+  {id:'baidu/ERNIE-Image',name:'ERNIE Image',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'ready'},
+  {id:'baidu/ERNIE-Image-Turbo',name:'ERNIE Image Turbo',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'ready'},
+  {id:'meituan-longcat/LongCat-Image',name:'LongCat Image',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'ready'},
+  {id:'meituan-longcat/LongCat-Image-Edit',name:'LongCat Image Edit',provider:'hf',providerLabel:'Hugging Face — تعديل، بيحتاج صورة',status:'ready',edit:true},
+  {id:'gpt-image-1',name:'GPT Image 1',provider:'openai',providerLabel:'OpenAI',status:'ready'}
 ];
 const styles={
   natural:', photorealistic, natural skin texture, 85mm lens, natural light, realistic photo',
@@ -107,6 +115,7 @@ $('generate').onclick=async()=>{
   let chosen=$('model').value;
   if(chosen==='auto'||chosen.startsWith('pending-'))chosen='flux';
   const model=models.find(m=>m.id===chosen)||models[0];
+  if(model.edit){setStatus('موديلات التعديل بتحتاج صورة ترفعها أولاً، ولسه ما في رفع صور في الاستوديو');return}
   const fullPrompt=prompt+(styles[$('style').value]||styles.natural);
   const b=$('generate');b.disabled=true;setStatus('جاري توليد الصورة...');
   try{

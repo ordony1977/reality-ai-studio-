@@ -9,6 +9,11 @@ const models=[
   {id:'black-forest-labs/flux-2-pro',name:'FLUX.2 Pro (Puter)',provider:'puter',providerLabel:'Puter — حساب مجاني',status:'ready'},
   {id:'x-ai/grok-imagine-image-2.0',name:'Grok Imagine 2.0 (Puter)',provider:'puter',providerLabel:'Puter — حساب مجاني',status:'ready'},
   {id:'stabilityai/stable-diffusion-xl-base-1.0',name:'Stable Diffusion XL (Puter)',provider:'puter',providerLabel:'Puter — حساب مجاني',status:'ready'},
+  {id:'@cf/black-forest-labs/flux-1-schnell',name:'FLUX.1 Schnell (Cloudflare)',provider:'cloudflare',providerLabel:'Cloudflare — مجاني 10,000 neurons/يوم',status:'ready'},
+  {id:'@cf/black-forest-labs/flux-2-klein-4b',name:'FLUX.2 Klein 4B (Cloudflare)',provider:'cloudflare',providerLabel:'Cloudflare — مجاني 10,000 neurons/يوم',status:'ready'},
+  {id:'@cf/black-forest-labs/flux-2-dev',name:'FLUX.2 Dev (Cloudflare)',provider:'cloudflare',providerLabel:'Cloudflare — مجاني 10,000 neurons/يوم',status:'ready'},
+  {id:'@cf/leonardo/phoenix-1.0',name:'Leonardo Phoenix 1.0 (Cloudflare)',provider:'cloudflare',providerLabel:'Cloudflare — مجاني 10,000 neurons/يوم',status:'ready'},
+  {id:'@cf/leonardo/lucid-origin',name:'Leonardo Lucid Origin (Cloudflare)',provider:'cloudflare',providerLabel:'Cloudflare — مجاني 10,000 neurons/يوم',status:'ready'},
   {id:'Qwen/Qwen-Image',name:'Qwen Image',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'ready'},
   {id:'Qwen/Qwen-Image-2512',name:'Qwen Image 2512',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'ready'},
   {id:'Qwen/Qwen-Image-Edit',name:'Qwen Image Edit',provider:'hf',providerLabel:'Hugging Face — تعديل، بيحتاج صورة',status:'ready',edit:true},
@@ -80,6 +85,20 @@ function showResult(url,prompt,modelName){
   gallery=gallery.slice(0,12);saveGallery();renderGallery();
 }
 function getKey(id){return ($(id)?$(id).value.trim():'')}
+async function generateCloudflare(modelId,prompt){
+  const account=getKey('cf-account');
+  const token=getKey('cf-token');
+  if(!account||!token){setStatus('أدخل Account ID و API Token تبع Cloudflare في إعدادات المفاتيح أولاً');return}
+  const r=await fetch('https://api.cloudflare.com/client/v4/accounts/'+account+'/ai/run/'+modelId,{
+    method:'POST',
+    headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+    body:JSON.stringify({prompt,width:1024,height:1280})
+  });
+  if(!r.ok){const t=await r.text();throw new Error('Cloudflare HTTP '+r.status+' — '+t.slice(0,200))}
+  const blob=await r.blob();
+  if(!blob.type.startsWith('image/')){const t=await blob.text();throw new Error('Cloudflare ما رجّع صورة — '+t.slice(0,200))}
+  return URL.createObjectURL(blob);
+}
 async function generateHF(modelId,prompt){
   const key=getKey('hf-key');
   if(!key){setStatus('أدخل مفتاح Hugging Face في إعدادات المفاتيح أولاً');return}
@@ -123,6 +142,9 @@ $('generate').onclick=async()=>{
       const url=await generatePuter(model.id,fullPrompt);
       if(!url)throw new Error('Puter ما رجّع صورة');
       showResult(url,prompt,model.name);
+    }else if(model.provider==='cloudflare'){
+      const url=await generateCloudflare(model.id,fullPrompt);
+      if(url)showResult(url,prompt,model.name);
     }else if(model.provider==='hf'){
       const url=await generateHF(model.id,fullPrompt);
       if(url)showResult(url,prompt,model.name);

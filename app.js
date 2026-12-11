@@ -92,6 +92,41 @@ function showResult(url,prompt,modelName){
   gallery=gallery.slice(0,12);saveGallery();renderGallery();
 }
 function getKey(id){return ($(id)?$(id).value.trim():'')}
+const WORKER_URL='https://reality-ai-studio-proxy.ordony2026.workers.dev';
+function workerRouteFor(model){
+  if(model.provider==='cloudflare')return {provider:'cloudflare',model:model.id};
+  if(model.id==='together-flux-free')return {provider:'together'};
+  if(model.id==='agnes-image')return {provider:'agnes'};
+  if(model.id==='stability-core')return {provider:'stability'};
+  if(model.provider==='modelscope')return {provider:'modelscope',model:model.apiModel};
+  if(model.id==='ovh-sdxl')return {provider:'ovh'};
+  return null;
+}
+async function generateViaWorker(provider,modelId,prompt,size){
+  const r=await fetch(WORKER_URL+'/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider,model:modelId,prompt,size})});
+  const data=await r.json().catch(()=>null);
+  if(!r.ok)throw new Error((data&&data.error)||('Worker HTTP '+r.status));
+  if(data.image)return data.image;
+  if(data.url)return data.url;
+  throw new Error('الـ Worker ما رجّع صورة');
+}
+async function generateViaWorkerOrDirect(model,fullPrompt){
+  const route=workerRouteFor(model);
+  if(!route)return null;
+  try{
+    return await generateViaWorker(route.provider,route.model,fullPrompt,model.size);
+  }catch(we){
+    const hasDirectKey=model.provider==='cloudflare'
+      ?(getKey('cf-account')&&getKey('cf-token'))
+      :model.keyId?getKey(model.keyId):true;
+    if(!hasDirectKey)throw new Error('الـ Worker ما قدر يولّد ('+we.message+') — تأكد إن المفاتيح مضافة كـ Secrets بالـ Worker، أو أدخل المفتاح بإعدادات المفاتيح تحت');
+    if(model.provider==='cloudflare')return await generateCloudflare(model.id,fullPrompt);
+    if(model.provider==='generic')return await generateGeneric(model,fullPrompt);
+    if(model.provider==='modelscope')return await generateModelScope(model,fullPrompt);
+    if(model.provider==='stability')return await generateStability(model,fullPrompt);
+    throw we;
+  }
+}
 async function generateCloudflare(modelId,prompt){
   const account=getKey('cf-account');
   const token=getKey('cf-token');
@@ -207,7 +242,10 @@ $('generate').onclick=async()=>{
   const fullPrompt=prompt+(styles[$('style').value]||styles.natural);
   const b=$('generate');b.disabled=true;setStatus('جاري توليد الصورة...');
   try{
-    if(model.provider==='puter'){
+    if(workerRouteFor(model)){
+      const url=await generateViaWorkerOrDirect(model,fullPrompt);
+      if(url)showResult(url,prompt,model.name);
+    }else if(model.provider==='puter'){
       const url=await generatePuter(model.id,fullPrompt);
       if(!url)throw new Error('Puter ما رجّع صورة');
       showResult(url,prompt,model.name);

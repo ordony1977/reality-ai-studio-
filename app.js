@@ -1,117 +1,264 @@
-import {publicModels as models} from './model-catalog.mjs';
-import {generateImage,imageExtension} from './gateway.mjs';
-import {listGallery,saveImage,clearGallery,readLegacy,clearLegacy} from './gallery.mjs';
 const $=id=>document.getElementById(id);
+const models=[
+  {id:'flux',name:'FLUX.1 Schnell',provider:'pollinations',providerLabel:'Pollinations مجاني',status:'ready'},
+  {id:'turbo',name:'FLUX Turbo',provider:'pollinations',providerLabel:'Pollinations مجاني',status:'ready'},
+  {id:'sana',name:'Sana',provider:'pollinations',providerLabel:'Pollinations مجاني',status:'ready'},
+  {id:'qwen/qwen-image',name:'Qwen Image (Puter)',provider:'puter',providerLabel:'Puter — حساب مجاني',status:'ready'},
+  {id:'google/gemini-2.5-flash-image',name:'Nano Banana (Puter)',provider:'puter',providerLabel:'Puter — حساب مجاني',status:'ready'},
+  {id:'openai/gpt-image-2.6-flare',name:'GPT Image 2.6 (Puter)',provider:'puter',providerLabel:'Puter — حساب مجاني',status:'ready'},
+  {id:'black-forest-labs/flux-2-pro',name:'FLUX.2 Pro (Puter)',provider:'puter',providerLabel:'Puter — حساب مجاني',status:'ready'},
+  {id:'x-ai/grok-imagine-image-2.0',name:'Grok Imagine 2.0 (Puter)',provider:'puter',providerLabel:'Puter — حساب مجاني',status:'ready'},
+  {id:'stabilityai/stable-diffusion-xl-base-1.0',name:'Stable Diffusion XL (Puter)',provider:'puter',providerLabel:'Puter — حساب مجاني',status:'ready'},
+  {id:'@cf/black-forest-labs/flux-1-schnell',name:'FLUX.1 Schnell (Cloudflare)',provider:'cloudflare',providerLabel:'Cloudflare — مجاني 10,000 neurons/يوم',status:'ready'},
+  {id:'@cf/black-forest-labs/flux-2-klein-4b',name:'FLUX.2 Klein 4B (Cloudflare)',provider:'cloudflare',providerLabel:'Cloudflare — مجاني 10,000 neurons/يوم',status:'ready'},
+  {id:'@cf/black-forest-labs/flux-2-dev',name:'FLUX.2 Dev (Cloudflare)',provider:'cloudflare',providerLabel:'Cloudflare — مجاني 10,000 neurons/يوم',status:'ready'},
+  {id:'@cf/leonardo/phoenix-1.0',name:'Leonardo Phoenix 1.0 (Cloudflare)',provider:'cloudflare',providerLabel:'Cloudflare — مجاني 10,000 neurons/يوم',status:'ready'},
+  {id:'@cf/leonardo/lucid-origin',name:'Leonardo Lucid Origin (Cloudflare)',provider:'cloudflare',providerLabel:'Cloudflare — مجاني 10,000 neurons/يوم',status:'ready'},
+  {id:'ovh-sdxl',name:'Stable Diffusion XL (OVHcloud)',provider:'generic',providerLabel:'OVHcloud — مجاني بدون مفتاح',status:'ready',endpoint:'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/images/generations',apiModel:'stable-diffusion-xl-base-v10',keyId:'',size:'1024x1024'},
+  {id:'together-flux-free',name:'FLUX.1 Schnell Free (Together)',provider:'generic',providerLabel:'Together — بيحتاج مفتاح بالـ Worker',status:'pending',endpoint:'https://api.together.xyz/v1/images/generations',apiModel:'black-forest-labs/FLUX.1-schnell-Free',keyId:'together-key',size:'1024x1024'},
+  {id:'agnes-image',name:'Agnes Image 2.1 Flash',provider:'generic',providerLabel:'Agnes — مجاني',status:'ready',endpoint:'https://apihub.agnes-ai.com/v1/images/generations',apiModel:'agnes-image-2.1-flash',keyId:'agnes-key'},
+  {id:'modelscope-zimage-turbo',name:'Z-Image Turbo (ModelScope)',provider:'modelscope',providerLabel:'ModelScope — بيحتاج ربط Alibaba Cloud',status:'pending',endpoint:'https://api-inference.modelscope.cn/v1/images/generations',apiModel:'Tongyi-MAI/Z-Image-Turbo',keyId:'modelscope-key'},
+  {id:'modelscope-zimage',name:'Z-Image (ModelScope)',provider:'modelscope',providerLabel:'ModelScope — بيحتاج ربط Alibaba Cloud',status:'pending',endpoint:'https://api-inference.modelscope.cn/v1/images/generations',apiModel:'Tongyi-MAI/Z-Image',keyId:'modelscope-key'},
+  {id:'Qwen/Qwen-Image',name:'Qwen Image',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'pending'},
+  {id:'Qwen/Qwen-Image-2512',name:'Qwen Image 2512',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'pending'},
+  {id:'Qwen/Qwen-Image-Edit',name:'Qwen Image Edit',provider:'hf',providerLabel:'Hugging Face — تعديل، بيحتاج صورة',status:'pending',edit:true},
+  {id:'Tongyi-MAI/Z-Image-Turbo',name:'Z-Image Turbo',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'pending'},
+  {id:'Tongyi-MAI/Z-Image',name:'Z-Image',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'pending'},
+  {id:'Tongyi-MAI/Z-Image-Edit',name:'Z-Image Edit',provider:'hf',providerLabel:'Hugging Face — تعديل، بيحتاج صورة',status:'pending',edit:true},
+  {id:'tencent/HunyuanImage-3.0',name:'HunyuanImage 3.0',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'pending'},
+  {id:'tencent/HunyuanImage-2.1',name:'HunyuanImage Distil',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'pending'},
+  {id:'HiDream-ai/HiDream-I1-Full',name:'HiDream O1 Image',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'pending'},
+  {id:'black-forest-labs/FLUX.1-schnell',name:'FLUX.1 Schnell (HF)',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'pending'},
+  {id:'baidu/ERNIE-Image',name:'ERNIE Image',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'pending'},
+  {id:'baidu/ERNIE-Image-Turbo',name:'ERNIE Image Turbo',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'pending'},
+  {id:'meituan-longcat/LongCat-Image',name:'LongCat Image',provider:'hf',providerLabel:'Hugging Face — بيحتاج رصيد',status:'pending'},
+  {id:'meituan-longcat/LongCat-Image-Edit',name:'LongCat Image Edit',provider:'hf',providerLabel:'Hugging Face — تعديل، بيحتاج صورة',status:'pending',edit:true},
+  {id:'gpt-image-1',name:'GPT Image 1',provider:'openai',providerLabel:'OpenAI',status:'pending'}
+];
 const styles={
   natural:', photorealistic, natural skin texture, 85mm lens, natural light, realistic photo',
   studio:', photorealistic studio portrait, soft studio lighting, clean background',
   cinematic:', photorealistic, cinematic lighting, film still, shallow depth of field',
   fashion:', photorealistic fashion editorial photography, professional lighting'
 };
-const setStatus=s=>{$('status').textContent=s;};
-const selected=()=>models.find(model=>model.id===$('model').value);
-function renderCatalog(){
-  for(const m of models){
-    const option=new Option(m.name+(m.state==='verified'?'':' · غير مفعّل'),m.id);
-    option.disabled=m.state!=='verified';
-    $('model').append(option);
+function render(list){
+  $('model').innerHTML='<option value="auto">Auto — أفضل موديل مجاني متصل</option>';
+  $('catalog').innerHTML='';
+  for(const m of list){
+    const o=document.createElement('option');
+    o.value=m.id;
+    o.textContent=`${m.name} · ${m.providerLabel} · ${m.status==='ready'?'جاهز':'بانتظار الربط'}`;
+    o.disabled=m.status!=='ready';
+    $('model').append(o);
     const chip=document.createElement('span');
-    chip.className='chip '+(m.state==='verified'?'ready':'');
-    chip.textContent=m.name+' · '+m.reason;
+    chip.className='chip '+(m.status==='ready'?'ready':'');
+    chip.textContent=`${m.name} · ${m.status==='ready'?'جاهز':'غير متصل'}`;
     $('catalog').append(chip);
   }
-  const first=models.find(m=>m.state==='verified');
-  if(first) $('model').value=first.id;
-  else $('generate').disabled=true;
 }
-function showSizes(){
-  const model=selected();
-  $('size').replaceChildren(...(model?.sizes||[]).map(size=>new Option(size.replace('x',' × '),size)));
-  $('model-hint').textContent=model?.sizes?.length===1?'المقاس المتحقق لهذا الموديل. الطلب يمر عبر البوابة دون مفتاح منك.':'اختر المقاس الذي يدعمه الموديل المتاح.';
-}
+render(models);
+const GALLERY_KEY='reality_gallery';
 let gallery=[];
-let legacy=readLegacy();
-let galleryURLs=[];
-let currentURL;
-function itemURL(item,urls){
-  if(!item.blob) return item.url;
-  const url=URL.createObjectURL(item.blob);
-  urls.push(url);
-  return url;
-}
-function display(item){
-  if(currentURL) URL.revokeObjectURL(currentURL);
-  const urls=[];
-  const uri=itemURL(item,urls);
-  currentURL=urls[0];
-  $('result').src=uri;
-  $('result').hidden=false;
-  $('placeholder').hidden=true;
-  const link=$('download');
-  link.href=uri;
-  link.download='reality-ai-studio.'+imageExtension(item.blob?.type);
-  link.hidden=false;
-}
+try{gallery=JSON.parse(localStorage.getItem(GALLERY_KEY)||'[]')}catch(e){gallery=[]}
+function saveGallery(){try{localStorage.setItem(GALLERY_KEY,JSON.stringify(gallery.filter(i=>i.url.startsWith('http')).slice(0,12)))}catch(e){}}
 function renderGallery(){
-  galleryURLs.forEach(URL.revokeObjectURL);
-  galleryURLs=[];
-  const g=$('gallery');
-  g.replaceChildren();
-  const items=[...gallery,...legacy].slice(0,12);
-  if(!items.length){
-    const p=document.createElement('p'); p.className='hint'; p.textContent='المعرض فارغ.'; g.append(p); return;
-  }
-  for(const item of items){
+  const g=$('gallery');if(!g)return;g.innerHTML='';
+  if(!gallery.length){g.innerHTML='<p class="hint">لسه ما ولّدت صور، المعرض فاضي.</p>';return}
+  for(const item of gallery){
     const figure=document.createElement('figure');
     figure.className='gallery-item';
-    const button=document.createElement('button');
-    button.type='button';
-    button.className='gallery-open';
-    button.setAttribute('aria-label','عرض صورة من المعرض');
     const img=document.createElement('img');
-    img.src=itemURL(item,galleryURLs); img.alt=String(item.prompt||''); img.loading='lazy';
-    button.append(img);
-    button.onclick=()=>{display(item); $('prompt').value=item.prompt||''; setStatus('عرض صورة من المعرض');};
-    const caption=document.createElement('figcaption');
-    caption.textContent=String(item.prompt||'').slice(0,80);
-    figure.append(button,caption);g.append(figure);
+    img.src=item.url;img.alt=item.prompt;img.loading='lazy';
+    img.onclick=()=>{
+      $('result').src=item.url;$('result').hidden=false;
+      $('placeholder').hidden=true;$('download').href=item.url;$('download').hidden=false;
+      $('prompt').value=item.prompt;setStatus('عرض صورة من المعرض — '+(item.model||''));
+    };
+    const cap=document.createElement('figcaption');
+    cap.textContent=(item.prompt||'').slice(0,80);
+    figure.append(img,cap);g.append(figure);
   }
 }
-function decode(blob){
-  const url=URL.createObjectURL(blob);
-  const image=new Image();
-  image.src=url;
-  return image.decode().then(()=>({width:image.naturalWidth,height:image.naturalHeight})).finally(()=>URL.revokeObjectURL(url));
+renderGallery();
+$('clear-gallery').onclick=()=>{gallery=[];saveGallery();renderGallery();setStatus('تم مسح المعرض')};
+function setStatus(s){$('status').textContent=s}
+function showResult(url,prompt,modelName){
+  $('result').src=url;$('result').hidden=false;
+  $('placeholder').hidden=true;$('download').href=url;$('download').hidden=false;
+  setStatus('تم التوليد باستخدام '+modelName);
+  gallery.unshift({url,prompt,model:modelName,date:new Date().toISOString()});
+  gallery=gallery.slice(0,12);saveGallery();renderGallery();
 }
-renderCatalog();
-showSizes();
-$('model').onchange=showSizes;
-const restored=listGallery().then(items=>{gallery=items;}).catch(()=>{}).finally(renderGallery);
-$('clear-gallery').onclick=async()=>{
-  if(!confirm('مسح صور المعرض من هذا المتصفح؟'))return;
-  try{await restored;await clearGallery();clearLegacy();gallery=[];legacy=[];renderGallery();setStatus('تم مسح صور المعرض من هذا المتصفح.');}
-  catch{setStatus('تعذر مسح المعرض.');}
-};
+function getKey(id){return ($(id)?$(id).value.trim():'')}
+const WORKER_URL='https://reality-ai-studio-proxy.ordony2026.workers.dev';
+function workerRouteFor(model){
+  if(model.provider==='cloudflare')return {provider:'cloudflare',model:model.id};
+  if(model.id==='together-flux-free')return {provider:'together'};
+  if(model.id==='agnes-image')return {provider:'agnes'};
+  if(model.provider==='modelscope')return {provider:'modelscope',model:model.apiModel};
+  if(model.id==='ovh-sdxl')return {provider:'ovh'};
+  return null;
+}
+async function generateViaWorker(provider,modelId,prompt,size){
+  const r=await fetch(WORKER_URL+'/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider,model:modelId,prompt,size})});
+  const data=await r.json().catch(()=>null);
+  if(!r.ok)throw new Error((data&&data.error)||('Worker HTTP '+r.status));
+  if(data.image)return data.image;
+  if(data.url)return data.url;
+  throw new Error('الـ Worker ما رجّع صورة');
+}
+async function generateViaWorkerOrDirect(model,fullPrompt){
+  const route=workerRouteFor(model);
+  if(!route)return null;
+  try{
+    return await generateViaWorker(route.provider,route.model,fullPrompt,model.size);
+  }catch(we){
+    const hasDirectKey=model.provider==='cloudflare'
+      ?(getKey('cf-account')&&getKey('cf-token'))
+      :model.keyId?getKey(model.keyId):true;
+    if(!hasDirectKey)throw new Error('الـ Worker ما قدر يولّد ('+we.message+') — تأكد إن المفاتيح مضافة كـ Secrets بالـ Worker، أو أدخل المفتاح بإعدادات المفاتيح تحت');
+    if(model.provider==='cloudflare')return await generateCloudflare(model.id,fullPrompt);
+    if(model.provider==='generic')return await generateGeneric(model,fullPrompt);
+    if(model.provider==='modelscope')return await generateModelScope(model,fullPrompt);
+    throw we;
+  }
+}
+async function generateCloudflare(modelId,prompt){
+  const account=getKey('cf-account');
+  const token=getKey('cf-token');
+  if(!account||!token){setStatus('أدخل Account ID و API Token تبع Cloudflare في إعدادات المفاتيح أولاً');return}
+  const r=await fetch('https://api.cloudflare.com/client/v4/accounts/'+account+'/ai/run/'+modelId,{
+    method:'POST',
+    headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+    body:JSON.stringify({prompt})
+  });
+  if(!r.ok){const t=await r.text();throw new Error('Cloudflare HTTP '+r.status+' — '+t.slice(0,200))}
+  const ct=r.headers.get('Content-Type')||'';
+  if(ct.includes('application/json')){
+    const data=await r.json();
+    const b64=data.result&&data.result.image;
+    if(!b64)throw new Error('Cloudflare ما رجّع صورة');
+    return 'data:image/jpeg;base64,'+b64;
+  }
+  const blob=await r.blob();
+  if(!blob.type.startsWith('image/')){const t=await blob.text();throw new Error('Cloudflare ما رجّع صورة — '+t.slice(0,200))}
+  return URL.createObjectURL(blob);
+}
+async function generateHF(modelId,prompt){
+  const key=getKey('hf-key');
+  if(!key){setStatus('أدخل مفتاح Hugging Face في إعدادات المفاتيح أولاً');return}
+  const r=await fetch('https://router.huggingface.co/hf-inference/models/'+modelId,{
+    method:'POST',
+    headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'},
+    body:JSON.stringify({inputs:prompt})
+  });
+  if(!r.ok){const t=await r.text();throw new Error('Hugging Face HTTP '+r.status+' — '+t.slice(0,200))}
+  const blob=await r.blob();
+  return URL.createObjectURL(blob);
+}
+async function generatePuter(modelId,prompt){
+  if(typeof puter==='undefined'||!puter.ai||!puter.ai.txt2img)throw new Error('مكتبة Puter مش محمّلة، تأكد من الاتصال بالإنترنت');
+  const img=await puter.ai.txt2img(prompt,{model:modelId});
+  return img.src||img.currentSrc||'';
+}
+async function generateGeneric(model,prompt){
+  const key=model.keyId?getKey(model.keyId):'';
+  if(model.keyId&&!key){setStatus('أدخل مفتاح '+model.name+' في إعدادات المفاتيح أولاً');return}
+  const headers={'Content-Type':'application/json'};
+  if(key)headers['Authorization']='Bearer '+key;
+  const body={model:model.apiModel,prompt};
+  if(model.size)body.size=model.size;
+  const r=await fetch(model.endpoint,{method:'POST',headers,body:JSON.stringify(body)});
+  const data=await r.json().catch(()=>null);
+  if(!r.ok)throw new Error((data&&data.error&&data.error.message)||('HTTP '+r.status));
+  const item=data&&data.data&&data.data[0];
+  if(!item)throw new Error('ما رجّع صورة');
+  if(item.b64_json)return 'data:image/png;base64,'+item.b64_json;
+  if(item.url)return item.url;
+  throw new Error('ما رجّع صورة');
+}
+async function generateModelScope(model,prompt){
+  const key=getKey('modelscope-key');
+  if(!key){setStatus('أدخل توكن ModelScope في إعدادات المفاتيح أولاً');return}
+  const r=await fetch(model.endpoint,{
+    method:'POST',
+    headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json','X-ModelScope-Async-Mode':'true'},
+    body:JSON.stringify({model:model.apiModel,prompt})
+  });
+  const data=await r.json().catch(()=>null);
+  if(!r.ok)throw new Error((data&&data.message)||('ModelScope HTTP '+r.status));
+  const taskId=data&&data.task_id;
+  if(!taskId)throw new Error('ModelScope ما رجّع task_id');
+  for(let i=0;i<20;i++){
+    await new Promise(res=>setTimeout(res,3000));
+    const pr=await fetch('https://api-inference.modelscope.cn/v1/tasks/'+taskId,{headers:{'Authorization':'Bearer '+key}});
+    const pd=await pr.json().catch(()=>null);
+    const out=pd&&(pd.output||pd.result||pd.data);
+    const imgs=out&&(out.images||out.image_urls||out.urls);
+    if(imgs&&imgs.length)return typeof imgs[0]==='string'?imgs[0]:imgs[0].url;
+    const status=pd&&(pd.task_status||pd.status);
+    if(status==='FAILED'||status==='failed')throw new Error('ModelScope فشل التوليد');
+  }
+  throw new Error('ModelScope ما خلص التوليد خلال دقيقة، جرّب مرة تانية');
+}
+async function generateOpenAI(prompt){
+  const key=getKey('openai-key');
+  if(!key){setStatus('أدخل مفتاح OpenAI في إعدادات المفاتيح أولاً');return}
+  const r=await fetch('https://api.openai.com/v1/images/generations',{
+    method:'POST',
+    headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'},
+    body:JSON.stringify({model:'gpt-image-1',prompt,size:'1024x1536'})
+  });
+  const data=await r.json();
+  if(!r.ok)throw new Error(data.error&&data.error.message?data.error.message:'فشل التوليد من OpenAI');
+  return 'data:image/png;base64,'+data.data[0].b64_json;
+}
 $('generate').onclick=async()=>{
   const prompt=$('prompt').value.trim();
-  if(!prompt){setStatus('أدخل وصف الصورة أولاً.');return;}
-  const model=selected();
-  if(!model)return;
-  const size=$('size').value;
-  const button=$('generate');
-  button.disabled=true;
-  $('clear-gallery').disabled=true;
-  setStatus('جاري التوليد عبر البوابة…');
+  if(!prompt){setStatus('أدخل وصف الصورة أولاً');return}
+  let chosen=$('model').value;
+  // Auto used to default to Pollinations 'flux', but Pollinations returns a
+  // "service full" placeholder image when rate-limited (1 image / 45s) and
+  // it loads as a valid image, so the studio showed it as a real result.
+  // Agnes goes through the Worker with its secret already added, so Auto
+  // now defaults to Agnes instead. Pollinations stays selectable manually.
+  if(chosen==='auto'||chosen.startsWith('pending-'))chosen='agnes-image';
+  const model=models.find(m=>m.id===chosen)||models[0];
+  if(model.edit){setStatus('موديلات التعديل بتحتاج صورة ترفعها أولاً، ولسه ما في رفع صور في الاستوديو');return}
+  const fullPrompt=prompt+(styles[$('style').value]||styles.natural);
+  const b=$('generate');b.disabled=true;setStatus('جاري توليد الصورة...');
   try{
-    const blob=await generateImage({model:model.id,prompt:prompt+(styles[$('style').value]||''),size});
-    const {width,height}=await decode(blob);
-    const entry={id:crypto.randomUUID(),blob,prompt,model:model.name,date:new Date().toISOString(),width,height};
-    display(entry);
-    await restored;
-    try{
-      gallery=await saveImage(entry);renderGallery();
-      setStatus('تم التوليد والحفظ في هذا المتصفح ('+width+' × '+height+').');
-    }catch{setStatus('تم التوليد ('+width+' × '+height+') لكن تعذر حفظ الصورة. نزّلها الآن.');}
-  }catch(error){setStatus('تعذر التوليد: '+error.message);}
-  finally{button.disabled=false;$('clear-gallery').disabled=false;}
+    if(workerRouteFor(model)){
+      const url=await generateViaWorkerOrDirect(model,fullPrompt);
+      if(url)showResult(url,prompt,model.name);
+    }else if(model.provider==='puter'){
+      const url=await generatePuter(model.id,fullPrompt);
+      if(!url)throw new Error('Puter ما رجّع صورة');
+      showResult(url,prompt,model.name);
+    }else if(model.provider==='generic'){
+      const url=await generateGeneric(model,fullPrompt);
+      if(url)showResult(url,prompt,model.name);
+    }else if(model.provider==='modelscope'){
+      const url=await generateModelScope(model,fullPrompt);
+      if(url)showResult(url,prompt,model.name);
+    }else if(model.provider==='cloudflare'){
+      const url=await generateCloudflare(model.id,fullPrompt);
+      if(url)showResult(url,prompt,model.name);
+    }else if(model.provider==='hf'){
+      const url=await generateHF(model.id,fullPrompt);
+      if(url)showResult(url,prompt,model.name);
+    }else if(model.provider==='openai'){
+      const url=await generateOpenAI(fullPrompt);
+      if(url)showResult(url,prompt,model.name);
+    }else{
+      const url='https://image.pollinations.ai/prompt/'+encodeURIComponent(fullPrompt)+'?width=1024&height=1280&model='+model.id+'&seed='+Math.floor(Math.random()*1000000)+'&nologo=true';
+      await new Promise((resolve,reject)=>{
+        const img=new Image();
+        img.onload=()=>{showResult(url,prompt,model.name);resolve()};
+        img.onerror=()=>reject(new Error('تعذر التوليد، جرّب مرة أخرى بعد 45 ثانية'));
+        img.src=url;
+      });
+    }
+  }catch(e){setStatus('تعذر التوليد: '+e.message)}
+  finally{b.disabled=false}
 };

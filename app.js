@@ -213,52 +213,80 @@ async function generateOpenAI(prompt){
   if(!r.ok)throw new Error(data.error&&data.error.message?data.error.message:'فشل التوليد من OpenAI');
   return 'data:image/png;base64,'+data.data[0].b64_json;
 }
+async function generateOnce(model,fullPrompt){
+  if(workerRouteFor(model)){
+    const url=await generateViaWorkerOrDirect(model,fullPrompt);
+    if(!url)throw new Error(model.name+' ما رجّع صورة');
+    return url;
+  }
+  if(model.provider==='puter'){
+    const url=await generatePuter(model.id,fullPrompt);
+    if(!url)throw new Error('Puter ما رجّع صورة');
+    return url;
+  }
+  if(model.provider==='generic'){
+    const url=await generateGeneric(model,fullPrompt);
+    if(!url)throw new Error(model.name+' ما رجّع صورة');
+    return url;
+  }
+  if(model.provider==='modelscope'){
+    const url=await generateModelScope(model,fullPrompt);
+    if(!url)throw new Error('ModelScope ما رجّع صورة');
+    return url;
+  }
+  if(model.provider==='cloudflare'){
+    const url=await generateCloudflare(model.id,fullPrompt);
+    if(!url)throw new Error('Cloudflare ما رجّع صورة');
+    return url;
+  }
+  if(model.provider==='hf'){
+    const url=await generateHF(model.id,fullPrompt);
+    if(!url)throw new Error('Hugging Face ما رجّع صورة');
+    return url;
+  }
+  if(model.provider==='openai'){
+    const url=await generateOpenAI(fullPrompt);
+    if(!url)throw new Error('OpenAI ما رجّع صورة');
+    return url;
+  }
+  const url='https://image.pollinations.ai/prompt/'+encodeURIComponent(fullPrompt)+'?width=1024&height=1280&model='+model.id+'&seed='+Math.floor(Math.random()*1000000)+'&nologo=true';
+  await new Promise((resolve,reject)=>{
+    const img=new Image();
+    img.onload=resolve;
+    img.onerror=()=>reject(new Error('Pollinations مشغول، جرّب مرة أخرى بعد 45 ثانية'));
+    img.src=url;
+  });
+  return url;
+}
 $('generate').onclick=async()=>{
   const prompt=$('prompt').value.trim();
   if(!prompt){setStatus('أدخل وصف الصورة أولاً');return}
-  let chosen=$('model').value;
-  // Auto used to default to Pollinations 'flux', but Pollinations returns a
-  // "service full" placeholder image when rate-limited (1 image / 45s) and
-  // it loads as a valid image, so the studio showed it as a real result.
-  // Agnes goes through the Worker with its secret already added, so Auto
-  // now defaults to Agnes instead. Pollinations stays selectable manually.
-  if(chosen==='auto'||chosen.startsWith('pending-'))chosen='agnes-image';
-  const model=models.find(m=>m.id===chosen)||models[0];
-  if(model.edit){setStatus('موديلات التعديل بتحتاج صورة ترفعها أولاً، ولسه ما في رفع صور في الاستوديو');return}
+  const chosen=$('model').value;
+  // Auto tries the free no-key models in order and falls back on failure
+  // (e.g. Agnes returning HTTP 429 when its free rate limit is hit, or
+  // Pollinations being busy), instead of stopping at the first error.
+  // Puter is left out of the chain because its first use needs a sign-in.
+  const isAuto=chosen==='auto'||chosen.startsWith('pending-');
+  const chain=isAuto
+    ?['agnes-image','@cf/black-forest-labs/flux-1-schnell','ovh-sdxl','flux']
+    :[chosen];
   const fullPrompt=prompt+(styles[$('style').value]||styles.natural);
   const b=$('generate');b.disabled=true;setStatus('جاري توليد الصورة...');
+  let lastError=null;
   try{
-    if(workerRouteFor(model)){
-      const url=await generateViaWorkerOrDirect(model,fullPrompt);
-      if(url)showResult(url,prompt,model.name);
-    }else if(model.provider==='puter'){
-      const url=await generatePuter(model.id,fullPrompt);
-      if(!url)throw new Error('Puter ما رجّع صورة');
-      showResult(url,prompt,model.name);
-    }else if(model.provider==='generic'){
-      const url=await generateGeneric(model,fullPrompt);
-      if(url)showResult(url,prompt,model.name);
-    }else if(model.provider==='modelscope'){
-      const url=await generateModelScope(model,fullPrompt);
-      if(url)showResult(url,prompt,model.name);
-    }else if(model.provider==='cloudflare'){
-      const url=await generateCloudflare(model.id,fullPrompt);
-      if(url)showResult(url,prompt,model.name);
-    }else if(model.provider==='hf'){
-      const url=await generateHF(model.id,fullPrompt);
-      if(url)showResult(url,prompt,model.name);
-    }else if(model.provider==='openai'){
-      const url=await generateOpenAI(fullPrompt);
-      if(url)showResult(url,prompt,model.name);
-    }else{
-      const url='https://image.pollinations.ai/prompt/'+encodeURIComponent(fullPrompt)+'?width=1024&height=1280&model='+model.id+'&seed='+Math.floor(Math.random()*1000000)+'&nologo=true';
-      await new Promise((resolve,reject)=>{
-        const img=new Image();
-        img.onload=()=>{showResult(url,prompt,model.name);resolve()};
-        img.onerror=()=>reject(new Error('تعذر التوليد، جرّب مرة أخرى بعد 45 ثانية'));
-        img.src=url;
-      });
+    for(const id of chain){
+      const model=models.find(m=>m.id===id)||models[0];
+      if(model.edit){setStatus('موديلات التعديل بتحتاج صورة ترفعها أولاً، ولسه ما في رفع صور في الاستوديو');return}
+      try{
+        const url=await generateOnce(model,fullPrompt);
+        showResult(url,prompt,model.name);
+        return;
+      }catch(e){
+        lastError=e;
+        if(chain.length>1)setStatus(model.name+' مشغول هلأ، بجرب موديل تاني...');
+      }
     }
+    throw lastError||new Error('تعذر التوليد');
   }catch(e){setStatus('تعذر التوليد: '+e.message)}
   finally{b.disabled=false}
 };
